@@ -1,6 +1,10 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Any, Dict
+
+from schemas import ContactInquiry
 
 app = FastAPI()
 
@@ -23,7 +27,7 @@ def hello():
 @app.get("/test")
 def test_database():
     """Test endpoint to check if database is available and accessible"""
-    response = {
+    response: Dict[str, Any] = {
         "backend": "✅ Running",
         "database": "❌ Not Available",
         "database_url": None,
@@ -63,6 +67,19 @@ def test_database():
     response["database_name"] = "✅ Set" if os.getenv("DATABASE_NAME") else "❌ Not Set"
     
     return response
+
+@app.post("/api/contact")
+async def submit_contact(inquiry: ContactInquiry):
+    """
+    Store contact inquiries from the marketing site into MongoDB.
+    Collection name derives from schema class name: "contactinquiry".
+    """
+    try:
+        from database import create_document
+        inserted_id = create_document("contactinquiry", inquiry)
+        return {"success": True, "id": inserted_id}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to save inquiry: {str(e)}")
 
 
 if __name__ == "__main__":
